@@ -1,0 +1,44 @@
+name: Paired stress testing
+on:
+  push:
+    paths:
+      - 'src/generator.py'
+      - 'src/stress.py'
+      - 'src/contagion.py'
+      - 'requirements-stress.txt'
+      - '.github/workflows/stress-testing.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  stress:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      OPENBLAS_NUM_THREADS: '1'
+      OMP_NUM_THREADS: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r requirements-stress.txt
+      - run: python -m pytest -q
+      - run: python -m src.stress
+      - uses: actions/upload-artifact@v4
+        with:
+          name: stress-results
+          path: results/stress/
+          if-no-files-found: error
+      - name: Install TeX Live
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends latexmk texlive-latex-recommended texlive-lang-cyrillic cm-super
+      - name: Compile thesis with experimental results
+        working-directory: thesis
+        run: latexmk -pdf -interaction=nonstopmode -halt-on-error -file-line-error main.tex
+      - uses: actions/upload-artifact@v4
+        with:
+          name: thesis-with-stress-results
+          path: thesis/main.pdf
+          if-no-files-found: error
