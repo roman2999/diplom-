@@ -1,0 +1,45 @@
+name: Liquidation robustness and reproduction
+on:
+  push:
+    paths:
+      - 'src/robustness.py'
+      - 'src/contagion.py'
+      - 'tests/test_liquidation.py'
+      - '.github/workflows/robustness.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  reproduce:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      OPENBLAS_NUM_THREADS: '1'
+      OMP_NUM_THREADS: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r requirements-stress.txt
+      - run: python -m pytest -q
+      - run: python -m src.stress
+      - run: python -m src.optimization_demo
+      - run: python -m src.robustness
+      - uses: actions/upload-artifact@v4
+        with:
+          name: all-experiment-results
+          path: results/
+          if-no-files-found: error
+      - name: Install TeX Live
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends latexmk texlive-latex-recommended texlive-lang-cyrillic cm-super
+      - name: Compile thesis with all results
+        working-directory: thesis
+        run: latexmk -pdf -interaction=nonstopmode -halt-on-error -file-line-error main.tex
+      - uses: actions/upload-artifact@v4
+        with:
+          name: complete-thesis
+          path: thesis/main.pdf
+          if-no-files-found: error

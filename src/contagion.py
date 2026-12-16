@@ -20,11 +20,32 @@ class Result:
         return float(self.defaults.mean())
 
 
+def proportional_sales(H, gap, p0, impact, sold, tol=1e-9):
+    """Least fixed point of proportional liquidation fractions.
+    Starting at zero selects the smallest clearing solution of this rule.
+    Nonconvergence is explicit, never replaced with an arbitrary default.
+    """
+    f = np.zeros(len(gap))
+    for _ in range(5000):
+        p = p0 * np.exp(-impact * (sold + f @ H))
+        value = H @ p
+        next_f = np.zeros_like(f)
+        need = gap > tol
+        next_f[need] = 1.0
+        np.divide(gap, value, out=next_f, where=need & (value > 0))
+        next_f = np.clip(next_f, 0, 1)
+        if (np.max(np.abs(next_f-f)) <= 1e-13 and
+                np.max(np.abs(next_f-f)*value) <= max(tol*.01, 1e-14)):
+            return next_f[:, None] * H
+        f = np.maximum(f, next_f)
+    raise RuntimeError("Partial liquidation fixed point did not converge")
+
+
 def simulate(W, H, cash, debt, prices, impact, shock, capital=None,
-             guarantees=True, fire_sales=True, tol=1e-9):
+             guarantees=True, fire_sales=True, tol=1e-9, liquidation="full"):
     """W[i,j]: claim against j upon i's default. All arrays nonnegative.
     debt is non-maturing debt, shock is newly incurred immediate external demand.
-    Distressed firms sell their entire portfolio at the common end-of-round price.
+    Full or proportional liquidation at the common end-of-round price.
     fire_sales=False suppresses price impact, not access to asset liquidation.
     Defaulted firms are frozen, with no recovery or automatic further liquidation.
     """
@@ -41,6 +62,8 @@ def simulate(W, H, cash, debt, prices, impact, shock, capital=None,
             raise ValueError("Invalid shape or nonnegative finite input required")
     if (p0 <= 0).any() or np.any(np.diag(W) != 0):
         raise ValueError("Prices must be positive; self guarantees prohibited")
+    if liquidation not in ("full", "partial"):
+        raise ValueError("Unknown liquidation rule")
     cash += capital
     sold = np.zeros(m)
     p = p0.copy()
@@ -50,7 +73,12 @@ def simulate(W, H, cash, debt, prices, impact, shock, capital=None,
     for t in range(n + 1):
         active = default_round < 0
         liquidate = active & (due > cash + tol)
-        sales = np.where(liquidate[:,None], H, 0)
+        if liquidation == "full":
+            sales = np.where(liquidate[:,None], H, 0)
+        else:
+            gap = np.where(liquidate, due-cash, 0)
+            sales = proportional_sales(H, gap, p0,
+                                       impact if fire_sales else np.zeros(m), sold, tol)
         sold += sales.sum(axis=0)
         p = p0 * np.exp(-impact * sold) if fire_sales else p0.copy()
         cash += sales @ p

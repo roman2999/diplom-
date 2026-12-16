@@ -24,15 +24,15 @@ def compositions(total, n):
                 yield (i,*rest)
 
 
-def evaluate(scenarios, capital, fire_sales=True, measure="mean"):
+def evaluate(scenarios, capital, fire_sales=True, measure="mean", liquidation="full"):
     if not scenarios or measure not in ("mean","worst"):
         raise ValueError("Nonempty scenarios and valid risk measure required")
-    losses=np.array([simulate(**d,capital=capital,fire_sales=fire_sales).risk
+    losses=np.array([simulate(**d,capital=capital,fire_sales=fire_sales,liquidation=liquidation).risk
                      for d in scenarios])
     return float(losses.mean() if measure=="mean" else losses.max())
 
 
-def grid_search(scenarios, step, max_units, target, fire_sales=True, measure="mean"):
+def grid_search(scenarios, step, max_units, target, fire_sales=True, measure="mean", liquidation="full"):
     """Exact minimum on bounded lattice, or None if no feasible point.
     Ties are resolved lexicographically in integer coordinates.
     No monotonicity of the simulator is assumed.
@@ -44,7 +44,7 @@ def grid_search(scenarios, step, max_units, target, fire_sales=True, measure="me
     for units in range(max_units+1):
         for v in compositions(units,n):
             y=step*np.array(v,dtype=float)
-            risk=evaluate(scenarios,y,fire_sales,measure)
+            risk=evaluate(scenarios,y,fire_sales,measure,liquidation)
             evaluated+=1
             if risk<=target+1e-12:
                 return Allocation(y,float(y.sum()),risk,evaluated)
