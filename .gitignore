@@ -1,0 +1,13 @@
+__pycache__/
+.pytest_cache/
+.venv/
+*.aux
+*.log
+*.fls
+*.fdb_latexmk
+*.toc
+*.out
+*.synctex.gz
+thesis/main.pdf
+data/raw/
+data/processed/

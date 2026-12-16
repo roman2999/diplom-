@@ -1,0 +1,19 @@
+\documentclass[12pt,a4paper]{report}
+\usepackage[T2A]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[english,russian]{babel}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{geometry}
+\geometry{left=30mm,right=15mm,top=20mm,bottom=20mm}
+\usepackage{hyperref}
+\newtheorem{proposition}{Утверждение}[chapter]
+\title{Прогнозирование дефолтов и моделирование финансового заражения в сетях корпоративных гарантий с помощью графовых нейронных сетей}
+\author{Рабочая версия ВКР}
+\date{\today}
+\begin{document}
+\maketitle
+\tableofcontents
+\input{chapters/protocol}
+\input{chapters/model}
+\input{chapters/experiments}
+\end{document}
